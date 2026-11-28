@@ -9,3 +9,6 @@ draws.csv
 *.csv
 .pytest_cache/
 .DS_Store
+dist-surge/
+docs/.surge/
+docs/CNAME
