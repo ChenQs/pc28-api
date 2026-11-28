@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pc28-api"
+version = "1.0.0"
+description = "加拿大 PC28（加拿大28）开奖数据 Python 客户端与本地算法实现，零依赖"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "pc28-api contributors" }]
+keywords = ["pc28", "canada28", "加拿大28", "keno", "lottery", "open-data", "api-client"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = []
+
+[project.urls]
+Homepage = "https://pc2f.cc"
+Documentation = "https://pc2f.cc/docs.html"
+Statistics = "https://pc2f.cc/pc28-shuju.html"
+Changelog = "https://pc2f.cc/history.html"
+
+[project.scripts]
+pc28 = "pc28.cli:main"
+
+[tool.setuptools]
+packages = ["pc28"]
+
+[tool.setuptools.package-data]
+pc28 = ["py.typed"]
