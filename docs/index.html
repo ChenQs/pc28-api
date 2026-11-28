@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC28 Data API — Canadian PC28 draw results, statistics and open dataset</title>
+<meta name="description" content="Documentation for the PC28 data API: Canadian PC28 (BCLC Keno derived) draw results, sum distribution statistics, omission values, dragon streaks, CSV export and an OpenAPI 3.1 spec.">
+<link rel="canonical" href="https://chenqs.github.io/pc28-api/">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">PC28 Data</a>
+  <nav>
+    <a href="api.html">API</a>
+    <a href="algorithm.html">Algorithm</a>
+    <a href="statistics.html">Statistics</a>
+    <a href="dataset.html">Dataset</a>
+    <a href="https://github.com/ChenQs/pc28-api">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<h1>PC28 Draw Data, as an Open Dataset</h1>
+
+<p class="lead">
+Canadian PC28 is a three-number game derived from the twenty numbers drawn in
+BCLC Keno. Each draw reduces to a sum between 0 and 27, and from that sum a set of
+categorical attributes follows: big or small, odd or even, and a combination class.
+This site documents a dataset and a client library for working with those draws.
+</p>
+
+<h2>What is in the dataset</h2>
+
+<p>
+The record set covers more than 47,000 draws, each with the issue number, the
+timestamp, the three derived values and the twenty underlying Keno numbers where
+they are available. Because the twenty source numbers are retained, every derived
+value can be recomputed and checked independently rather than taken on trust.
+</p>
+
+<p>
+The live record and the query interface are maintained at
+<a href="https://pc2f.cc/">pc2f.cc</a>, which publishes
+<a href="https://pc2f.cc/history">the full Canada PC28 results history</a>
+alongside per-draw statistics. The documentation here describes the shape of that
+data and how to reproduce it; it does not mirror the data itself.
+</p>
+
+<h2>Why an open client</h2>
+
+<p>
+Most published PC28 statistics are opaque: a number appears on a page and you have no
+way to tell whether the omission value was computed over fifty draws or five hundred,
+or whether the combination class was classified before or after sorting. Re-deriving
+the values from the source numbers is the only way to settle those questions, so the
+algorithm is implemented in the repository as plain Python with no dependencies and
+verified against live draws.
+</p>
+
+<p>
+The verification script compares every field of every draw against the local
+implementation. Over a 500-draw sample it checks roughly four thousand individual
+field comparisons and reports each mismatch rather than a pass or fail summary, which
+is what makes it useful when a discrepancy turns out to be a real edge case rather
+than a bug.
+</p>
+
+<h2>Start here</h2>
+
+<ul class="cards">
+  <li>
+    <h3><a href="api.html">API reference</a></h3>
+    <p>Twelve endpoints, request and response shapes, pagination, and the CSV export.</p>
+  </li>
+  <li>
+    <h3><a href="algorithm.html">Derivation algorithm</a></h3>
+    <p>The exact Keno position mapping, and the two edge cases that trip up re-implementations.</p>
+  </li>
+  <li>
+    <h3><a href="statistics.html">Statistics</a></h3>
+    <p>Sum distribution against theory, omission counts, and streak measurement.</p>
+  </li>
+  <li>
+    <h3><a href="dataset.html">Dataset notes</a></h3>
+    <p>Coverage, field definitions, known gaps, and how to export a working copy.</p>
+  </li>
+</ul>
+
+<h2>Install</h2>
+
+<pre><code>git clone https://github.com/ChenQs/pc28-api.git
+cd pc28-api
+python -m pc28 latest
+</code></pre>
+
+<p>
+The package has no third-party dependencies and targets Python 3.9 or newer. The
+command line exposes eight subcommands, each of which accepts <code>--json</code> for
+scripted use.
+</p>
+
+<pre><code>python -m pc28 history -n 5 --summary
+python -m pc28 calc 24 1 3
+python -m pc28 stats --dim size
+python -m pc28 omit
+python -m pc28 dragon
+</code></pre>
+
+<h2>Verification</h2>
+
+<p>
+The <code>verify_algorithm.py</code> example fetches live draws and recomputes them
+locally. On a sample of 500 draws it checks 3,992 individual fields and reports zero
+mismatches, skipping draws where the twenty source numbers were not published.
+</p>
+
+<pre><code>python examples/verify_algorithm.py -n 500
+</code></pre>
+
+<p>
+That skip is the honest part of the result: a small number of historical issues
+carry only the derived values, not the underlying Keno draw, so they cannot be
+re-derived at all and are excluded rather than assumed correct.
+</p>
+
+<footer>
+  <p>
+    Data and the live query interface: <a href="https://pc2f.cc/">pc2f.cc</a> ·
+    Client library:
+    <a href="https://github.com/ChenQs/pc28-api">ChenQs/pc28-api</a> ·
+    <a href="https://github.com/ChenQs/pc28-api/blob/main/LICENSE">MIT licensed</a>
+  </p>
+</footer>
+</main>
+</body>
+</html>

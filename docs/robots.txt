@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://chenqs.github.io/pc28-api/sitemap.xml

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API reference — PC28 data endpoints</title>
+<meta name="description" content="Endpoint reference for the PC28 draw data API: latest draw, history pagination, statistics, omission, dragon streaks, trend dimensions, calculation and CSV export.">
+<link rel="canonical" href="https://chenqs.github.io/pc28-api/api.html">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">PC28 Data</a>
+  <nav>
+    <a href="api.html">API</a>
+    <a href="algorithm.html">Algorithm</a>
+    <a href="statistics.html">Statistics</a>
+    <a href="dataset.html">Dataset</a>
+    <a href="https://github.com/ChenQs/pc28-api">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<h1>API reference</h1>
+
+<p class="lead">
+The service exposes twelve endpoints over plain HTTP with JSON responses. No key is
+required and there is no per-endpoint authentication. The machine-readable description
+is published as an
+<a href="https://github.com/ChenQs/pc28-api/blob/main/openapi.yaml">OpenAPI 3.1 document</a>.
+</p>
+
+<p>
+Base address: <code>https://pc2f.cc/api</code>. Every response is UTF-8 JSON unless
+noted. The <a href="https://pc2f.cc/api">API index</a> returns the endpoint list and
+current server status, which is the cheapest way to check whether the service is up.
+</p>
+
+<h2>Draw endpoints</h2>
+
+<table>
+<thead>
+<tr><th>Path</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/api/latest</code></td><td>The most recent draw.</td></tr>
+<tr><td><code>/api/result</code></td><td>A single draw by issue number.</td></tr>
+<tr><td><code>/api/history</code></td><td>A page of draws, newest first.</td></tr>
+<tr><td><code>/api/raw</code></td><td>The draw with its twenty Keno numbers included.</td></tr>
+<tr><td><code>/api/status</code></td><td>Latest issue, draw count, and the timestamp of the last sync.</td></tr>
+</tbody>
+</table>
+
+<h2>Statistics endpoints</h2>
+
+<table>
+<thead>
+<tr><th>Path</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/api/stats/today</code></td><td>Today's aggregate counts by size, parity and combination.</td></tr>
+<tr><td><code>/api/stats/omit</code></td><td>Omission value for each outcome, in draws since last seen.</td></tr>
+<tr><td><code>/api/dragon</code></td><td>Current and longest streaks by dimension.</td></tr>
+<tr><td><code>/api/trend/{dim}</code></td><td>A trend series for one dimension.</td></tr>
+</tbody>
+</table>
+
+<p>
+Six trend dimensions are available:<code>sum</code>, <code>size</code>,
+<code>parity</code>, <code>combo</code>, <code>dragon_tiger</code> and
+<code>tail</code>.
+</p>
+
+<h2>Calculation and export</h2>
+
+<p>
+<code>/api/calc</code> takes three values and returns the derived attributes without
+touching stored data, which makes it suitable as a sanity check against your own
+implementation. <code>/api/export.csv</code> returns the history as CSV, capped at
+5,000 rows per request and prefixed with a UTF-8 BOM so that spreadsheet software on
+Windows reads it correctly.
+</p>
+
+<pre><code>curl "https://pc2f.cc/api/latest"
+curl "https://pc2f.cc/api/history?limit=100&amp;page=2"
+curl "https://pc2f.cc/api/calc?n1=2&amp;n2=4&amp;n3=1"
+curl -o draws.csv "https://pc2f.cc/api/export.csv?limit=5000"
+</code></pre>
+
+<h2>Response shape</h2>
+
+<p>
+A draw record carries the issue number, the draw time, and the derived values. Fields
+that describe the same draw under different names are all present, because consumers
+tend to expect a particular naming convention and forcing a translation step adds a
+source of error.
+</p>
+
+<pre><code>{
+  "issue": "3362841",
+  "draw_time": "2026-02-14 21:30:00",
+  "num1": 2, "num2": 4, "num3": 1,
+  "sum": 7,
+  "size": "small",
+  "parity": "odd",
+  "combo": "mixed",
+  "shape": "edge",
+  "tail": 7
+}
+</code></pre>
+
+<div class="note">
+<p>
+One naming difference is worth flagging: the remote calculation endpoint returns
+<code>num1</code>, <code>num2</code>, <code>num3</code>, while the local implementation
+uses <code>ball1</code>, <code>ball2</code>, <code>ball3</code>. The client maps between
+them, but if you build directly against the HTTP API rather than the wrapper, expect the
+<code>num</code> prefix.
+</p>
+</div>
+
+<h2>Pagination</h2>
+
+<p>
+<code>/api/history</code> accepts <code>limit</code> and <code>page</code>. The client's
+<code>iter_history</code> helper walks pages until it has what it needs, so a request for
+1,200 draws becomes several round trips transparently. Keep the page size moderate; the
+history endpoint serialises the whole page before responding, and very large page sizes
+increase latency without improving throughput.
+</p>
+
+<h2>Rate and usage</h2>
+
+<p>
+The service is free and unfunded, so treat it as a shared resource: cache results you
+will reuse, avoid polling the latest endpoint more than once per draw interval, and
+prefer the CSV export over fetching thousands of individual records. The draw interval
+is roughly five minutes, so a poll every few minutes is enough to stay current.
+</p>
+
+<p>
+For bulk historical work, the
+<a href="https://github.com/ChenQs/pc28-api">repository</a> includes an example that
+paginates the full history and writes it to a local file, which is cheaper than
+re-fetching on every run. The same
+<a href="https://pc2f.cc/history">web history view</a> is available if you only need to
+look at a few draws by hand.
+</p>
+
+<footer>
+  <p>
+    Data and the live query interface: <a href="https://pc2f.cc/">pc2f.cc</a> ·
+    Client library:
+    <a href="https://github.com/ChenQs/pc28-api">ChenQs/pc28-api</a> ·
+    <a href="https://github.com/ChenQs/pc28-api/blob/main/LICENSE">MIT licensed</a>
+  </p>
+</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derivation algorithm — how the three PC28 values come from Keno</title>
+<meta name="description" content="The exact Keno position mapping behind Canadian PC28, the sum and category rules, and two edge cases that break naive re-implementations: cyclic straights and shape classification.">
+<link rel="canonical" href="https://chenqs.github.io/pc28-api/algorithm.html">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">PC28 Data</a>
+  <nav>
+    <a href="api.html">API</a>
+    <a href="algorithm.html">Algorithm</a>
+    <a href="statistics.html">Statistics</a>
+    <a href="dataset.html">Dataset</a>
+    <a href="https://github.com/ChenQs/pc28-api">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<h1>How the three values are derived</h1>
+
+<p class="lead">
+BCLC Keno draws twenty numbers from 1 to 80. Sorted ascending, those twenty positions
+map onto three derived values by summing six positions each and taking the last digit.
+Everything else — sum, size, parity, combination, shape — follows from those three.
+</p>
+
+<h2>The position mapping</h2>
+
+<p>
+Index the sorted twenty numbers from zero. Then each derived value is the ones digit of
+a six-term sum:
+</p>
+
+<table>
+<thead>
+<tr><th>Value</th><th>Positions (0-indexed)</th></tr>
+</thead>
+<tbody>
+<tr><td>first</td><td>1, 4, 7, 10, 13, 16</td></tr>
+<tr><td>second</td><td>2, 5, 8, 11, 14, 17</td></tr>
+<tr><td>third</td><td>3, 6, 9, 12, 15, 18</td></tr>
+</tbody>
+</table>
+
+<p>
+Note that position 0 and position 19 are never used. That is not a mistake: the first
+drawn number is discarded and the last is only there to make twenty. A re-implementation
+that sums <code>nums[0]</code> through <code>nums[6]</code> will produce plausible-looking
+values that fail on the first cross-check.
+</p>
+
+<pre><code>def derive(nums):
+    """nums: the twenty Keno numbers, ascending."""
+    a = nums[1] + nums[4] + nums[7]  + nums[10] + nums[13] + nums[16]
+    b = nums[2] + nums[5] + nums[8]  + nums[11] + nums[14] + nums[17]
+    c = nums[3] + nums[6] + nums[9]  + nums[12] + nums[15] + nums[18]
+    return a % 10, b % 10, c % 10
+</code></pre>
+
+<h2>Sum and the categorical attributes</h2>
+
+<p>
+The sum runs from 0 to 27. Size splits at 14: 0 through 13 is small, 14 through 27 is
+big. Parity is the parity of the sum, which is the same as the parity of the digit sum
+of the three values.
+</p>
+
+<p>
+Combination, called <em>combo</em> in the data, classifies the triplet:
+<code>leopard</code> when all three match, <code>pair</code> when exactly two match,
+<code>straight</code> when the three form a run, and <code>mixed</code> otherwise.
+</p>
+
+<h2>Edge case one: cyclic straights</h2>
+
+<p>
+A straight means the three values, sorted ascending, are consecutive: 1,2,3 or 7,8,9.
+The natural implementation is <code>b == a + 1 and c == b + 1</code>.
+</p>
+
+<p>
+The trap is what happens at the wrap. 8,9,0 and 9,0,1 are <em>not</em> straights — they
+fall into <code>mixed</code>. If you build the check on the cyclic group, treating digits
+as positions on a ring, you will classify those triples as straights and your combination
+counts will drift from the published ones by a small but persistent margin. The wrap does
+not exist here; the values are digits, not residues.
+</p>
+
+<pre><code>def combo(a, b, c):
+    if a == b == c:
+        return "leopard"
+    if a == b or b == c or a == c:
+        return "pair"
+    x, y, z = sorted((a, b, c))
+    if y == x + 1 and z == y + 1:
+        return "straight"
+    return "mixed"
+</code></pre>
+
+<h2>Edge case two: shape uses the values, not the sum</h2>
+
+<p>
+Shape partitions the digits into three groups by value, independent of their sum:
+0, 1, 8 and 9 are extreme; 2, 3, 6 and 7 are edge; 4 and 5 are middle. A draw is
+assigned the shape its values fall into, and when the three values disagree the
+classification is by the first value in the record order, not by the sorted order and not
+by majority.
+</p>
+
+<div class="note">
+<p>
+This is the second place where an intuitive reading goes wrong. Because shape looks like
+a property of the triplet, it is tempting to derive it from the sorted values or from the
+sum. Neither matches the published data. The client implements it from the record order,
+and the verification script confirms the mapping across the checked sample.
+</p>
+</div>
+
+<h2>Verifying rather than trusting</h2>
+
+<p>
+Because the twenty source numbers are retained in the dataset, all of the above can be
+checked mechanically. The repository ships a script that walks live draws, recomputes
+every field, and prints each disagreement:
+</p>
+
+<pre><code>python examples/verify_algorithm.py -n 500
+</code></pre>
+
+<p>
+The output reports how many draws were checked, how many were skipped for missing source
+numbers, how many field comparisons were made, and how many disagreed. On a 500-draw
+sample that is 499 checked, 1 skipped, 3,992 comparisons, 0 disagreements.
+</p>
+
+<p>
+Draws are skipped rather than assumed correct when the underlying Keno draw is absent
+from the record. That affects a small number of early issues. Marking them as verified
+would inflate the pass count without checking anything, which defeats the purpose of
+having a verification script at all.
+</p>
+
+<p>
+The same derivation is documented in the source at
+<a href="https://github.com/ChenQs/pc28-api/blob/main/pc28/engine.py">pc28/engine.py</a>,
+and the values it produces can be inspected against the live service at
+<a href="https://pc2f.cc/">pc2f.cc</a>, which publishes
+<a href="https://pc2f.cc/history">the corresponding draw history</a>.
+</p>
+
+<footer>
+  <p>
+    Data and the live query interface: <a href="https://pc2f.cc/">pc2f.cc</a> ·
+    Client library:
+    <a href="https://github.com/ChenQs/pc28-api">ChenQs/pc28-api</a> ·
+    <a href="https://github.com/ChenQs/pc28-api/blob/main/LICENSE">MIT licensed</a>
+  </p>
+</footer>
+</main>
+</body>
+</html>

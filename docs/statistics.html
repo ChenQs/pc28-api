@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistics — sum distribution, omission and streaks</title>
+<meta name="description" content="How to measure PC28 statistics honestly: the theoretical sum distribution, why omission values need a stated window, and how streak length is counted.">
+<link rel="canonical" href="https://chenqs.github.io/pc28-api/statistics.html">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">PC28 Data</a>
+  <nav>
+    <a href="api.html">API</a>
+    <a href="algorithm.html">Algorithm</a>
+    <a href="statistics.html">Statistics</a>
+    <a href="dataset.html">Dataset</a>
+    <a href="https://github.com/ChenQs/pc28-api">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<h1>Statistics: what the numbers actually mean</h1>
+
+<p class="lead">
+Most PC28 statistics pages present a figure without saying how it was computed, which
+makes the figure impossible to check. Three of them are worth being precise about:
+the sum distribution, omission, and streak length.
+</p>
+
+<h2>The sum distribution</h2>
+
+<p>
+Each of the three values is close to uniform over 0 to 9 but not exactly uniform, because
+it is the ones digit of a six-term sum of distinct numbers drawn from 1 to 80. The sum of
+three such values is therefore roughly triangular, peaking at 13 and 14, with the tails
+at 0 and 27 being rare.
+</p>
+
+<p>
+The practical consequence: any strategy described in terms of "hot" or "cold" sums is
+working against a distribution that is heavily concentrated in the middle. A sum of 13 or
+14 appearing more often than a sum of 2 is not a pattern, it is the shape of the
+distribution. Comparing observed counts against the theoretical expectation is the only
+way to separate the two.
+</p>
+
+<pre><code>from collections import Counter
+from pc28 import PC28Client
+
+c = PC28Client()
+counts = Counter(d["sum"] for d in c.iter_history(limit=5000))
+total = sum(counts.values())
+for s in range(28):
+    share = counts.get(s, 0) / total
+    print(f"{s:2d}  {counts.get(s,0):5d}  {share:6.3%}")
+</code></pre>
+
+<p>
+With several thousand draws, the observed shares should track the theoretical ones within
+sampling noise. A persistent deviation beyond that is worth investigating — usually it
+means the sample mixes draws from different periods, or that some issues are missing from
+the export.
+</p>
+
+<h2>Omission needs a stated window</h2>
+
+<p>
+<em>Omission</em> is the number of draws since an outcome last appeared. It is a
+well-defined quantity only relative to the history you are counting over. A value of 12
+computed over the last fifty draws and a value of 12 computed over the entire record are
+different statements that happen to share a number.
+</p>
+
+<p>
+The endpoint reports omission against the full available history:
+</p>
+
+<pre><code>curl "https://pc2f.cc/api/stats/omit"
+</code></pre>
+
+<p>
+Two things follow. First, if you compute omission over a short window to make it look
+more responsive, your numbers will not match anyone else's and cannot be compared.
+Second, a large omission value is not a prediction. Consecutive draws are independent
+under the game's rules, so a value absent for forty draws has the same probability on the
+next draw as one absent for one draw. Omission is a description of the past, and reading
+it as pressure to appear is the most common error in this space.
+</p>
+
+<div class="note">
+<p>
+If you build a dashboard, label the window. "Omission 40" means nothing; "40 draws since
+last appearance, measured over the full 47k record" is a claim someone can check.
+</p>
+</div>
+
+<h2>Streaks</h2>
+
+<p>
+A streak is a run of consecutive draws sharing the same value on one dimension — four
+small draws in a row, three odd sums, and so on. The endpoint reports both the current
+run and the longest run observed:
+</p>
+
+<pre><code>curl "https://pc2f.cc/api/dragon"
+</code></pre>
+
+<p>
+The subtlety is what counts as one streak. If you count a run as broken only when the
+opposite value appears, a small-big-small-big sequence contains many one-length runs and
+no long ones. If you instead count runs within each value separately while ignoring the
+draws in between, every dimension will appear to have implausibly long streaks. The first
+reading is the one the data uses, and it is the one that makes a streak length comparable
+across dimensions.
+</p>
+
+<h2>Trend series</h2>
+
+<p>
+<code>/api/trend/{dim}</code> returns a series for one of six dimensions:
+<code>sum</code>, <code>size</code>, <code>parity</code>, <code>combo</code>,
+<code>dragon_tiger</code> and <code>tail</code>. These are raw sequences, not smoothed
+indicators. Any moving average or rate calculation is left to the caller, because the
+appropriate window depends on what you are looking for and a server-side choice would
+impose one.
+</p>
+
+<pre><code>from pc28 import PC28Client
+
+c = PC28Client()
+series = c.trend("size")
+print(series[-20:])
+</code></pre>
+
+<h2>What not to conclude</h2>
+
+<p>
+None of these measurements make the next draw predictable. The draws are independent
+events, and the statistics describe the past accurately rather than forecasting the
+future. A dataset that lets you check every claim is more useful than one that offers a
+prediction, because the check is reproducible and the prediction is not.
+</p>
+
+<p>
+Aggregate views of the same measures are published at
+<a href="https://pc2f.cc/">pc2f.cc</a>, and the underlying numbers can be recomputed from
+the draw history there.
+</p>
+
+<footer>
+  <p>
+    Data and the live query interface: <a href="https://pc2f.cc/">pc2f.cc</a> ·
+    Client library:
+    <a href="https://github.com/ChenQs/pc28-api">ChenQs/pc28-api</a> ·
+    <a href="https://github.com/ChenQs/pc28-api/blob/main/LICENSE">MIT licensed</a>
+  </p>
+</footer>
+</main>
+</body>
+</html>

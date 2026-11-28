@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dataset notes — coverage, fields and export</title>
+<meta name="description" content="Coverage and field definitions for the PC28 draw dataset: what each record contains, which historical issues lack source numbers, and how to export a working copy.">
+<link rel="canonical" href="https://chenqs.github.io/pc28-api/dataset.html">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">PC28 Data</a>
+  <nav>
+    <a href="api.html">API</a>
+    <a href="algorithm.html">Algorithm</a>
+    <a href="statistics.html">Statistics</a>
+    <a href="dataset.html">Dataset</a>
+    <a href="https://github.com/ChenQs/pc28-api">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<h1>Dataset notes</h1>
+
+<p class="lead">
+What each record contains, what the gaps are, and how to get a local copy that you can
+query without hitting the network on every run.
+</p>
+
+<h2>Coverage</h2>
+
+<p>
+The record set holds more than 47,000 draws. Each draw occurs roughly every five minutes,
+which puts the full history at somewhere past 160 days of continuous play. Issue numbers
+are sequential, so a missing issue is detectable rather than silently absorbed: if the
+gap between consecutive issue numbers is greater than one, something was not captured.
+</p>
+
+<p>
+The most recent draw is available from <code>/api/status</code>, which reports the current
+issue, the total count, and when the last sync ran. That timestamp is the honest measure
+of freshness — the draw time of the latest record tells you when the draw happened, not
+whether the record set is up to date.
+</p>
+
+<h2>Fields</h2>
+
+<table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>issue</code></td><td>Sequential draw identifier.</td></tr>
+<tr><td><code>draw_time</code></td><td>Draw timestamp in the operator's local timezone.</td></tr>
+<tr><td><code>num1</code>, <code>num2</code>, <code>num3</code></td><td>The three derived values, 0 to 9.</td></tr>
+<tr><td><code>sum</code></td><td>Their sum, 0 to 27.</td></tr>
+<tr><td><code>size</code></td><td><code>small</code> for 0 to 13, <code>big</code> for 14 to 27.</td></tr>
+<tr><td><code>parity</code></td><td><code>odd</code> or <code>even</code>.</td></tr>
+<tr><td><code>combo</code></td><td><code>leopard</code>, <code>pair</code>, <code>straight</code> or <code>mixed</code>.</td></tr>
+<tr><td><code>shape</code></td><td><code>extreme</code>, <code>edge</code> or <code>middle</code>.</td></tr>
+<tr><td><code>tail</code></td><td>The ones digit of the sum.</td></tr>
+<tr><td><code>raw</code></td><td>The twenty Keno numbers, when available.</td></tr>
+</tbody>
+</table>
+
+<p>
+The <code>raw</code> field is the one that matters for verification. Without it a record
+is a claim; with it the claim can be re-derived. Most historical issues include it, and a
+small number of early ones do not.
+</p>
+
+<h2>Known gaps</h2>
+
+<p>
+Two kinds of incompleteness exist in practice, and they should not be treated the same
+way. Missing issues — holes in the sequence — are a capture problem and are visible from
+the issue numbers alone. Draws present but without source numbers are a publication
+problem: the derived values are there and usable for statistics, but cannot be
+independently checked.
+</p>
+
+<p>
+Any script that verifies the algorithm should report these two categories separately
+rather than folding them into a single "skipped" count, because they imply different
+things about whether the record can be trusted. The verification example in the repository
+excludes draws without source numbers and says so in its output.
+</p>
+
+<h2>Getting a local copy</h2>
+
+<p>
+The CSV export is the quickest route for analysis in a spreadsheet:
+</p>
+
+<pre><code>curl -o draws.csv "https://pc2f.cc/api/export.csv?limit=5000"
+</code></pre>
+
+<p>
+The response is capped at 5,000 rows per request and carries a UTF-8 byte order mark, so
+Excel on Windows opens it with the encoding already set. For the full record, paginate:
+</p>
+
+<pre><code>from pc28 import PC28Client
+
+c = PC28Client()
+for draw in c.iter_history(limit=50000):
+    pass  # handle each draw
+</code></pre>
+
+<p>
+<code>iter_history</code> follows pages until the requested count is reached, and it has
+been exercised up to 1,200 draws in testing. If you are pulling the whole record, write it
+to disk once and work from the local file afterwards — the service is free and unfunded,
+and re-fetching on every run is wasteful for both sides.
+</p>
+
+<h2>Using it in a page</h2>
+
+<p>
+A small embeddable widget is available if you want live values on your own site without
+writing fetch logic. It is a single script tag and renders into the element you point it
+at. The <a href="https://pc2f.cc/embed/">embed documentation</a> covers the options.
+</p>
+
+<pre><code>&lt;script src="https://pc2f.cc/embed/widget.js"&gt;&lt;/script&gt;
+</code></pre>
+
+<h2>Licensing</h2>
+
+<p>
+The client code is MIT licensed. The data itself is published for reference and analysis;
+if you redistribute it, cite
+<a href="https://pc2f.cc/">pc2f.cc</a> as the source so that others can check the numbers
+against the original rather than against your copy of it.
+</p>
+
+<footer>
+  <p>
+    Data and the live query interface: <a href="https://pc2f.cc/">pc2f.cc</a> ·
+    Client library:
+    <a href="https://github.com/ChenQs/pc28-api">ChenQs/pc28-api</a> ·
+    <a href="https://github.com/ChenQs/pc28-api/blob/main/LICENSE">MIT licensed</a>
+  </p>
+</footer>
+</main>
+</body>
+</html>
