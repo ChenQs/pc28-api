@@ -7,6 +7,21 @@
 <meta name="description" content="The exact Keno position mapping behind Canadian PC28, the sum and category rules, and two edge cases that break naive re-implementations: cyclic straights and shape classification.">
 <link rel="canonical" href="https://chenqs.github.io/pc28-api/algorithm.html">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How the three PC28 values are derived from BCLC Keno",
+  "description": "The exact Keno position mapping behind Canadian PC28, the sum and category rules, and two edge cases that break naive re-implementations: cyclic straights and shape classification.",
+  "url": "https://chenqs.github.io/pc28-api/algorithm.html",
+  "inLanguage": "en",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "PC28 Data",
+    "url": "https://chenqs.github.io/pc28-api/"
+  }
+}
+</script>
 </head>
 <body>
 <header>
@@ -134,15 +149,14 @@ every field, and prints each disagreement:
 
 <p>
 The output reports how many draws were checked, how many were skipped for missing source
-numbers, how many field comparisons were made, and how many disagreed. On a 500-draw
-sample that is 499 checked, 1 skipped, 3,992 comparisons, 0 disagreements.
+numbers, how many field comparisons were made, and how many disagreed. On the current
+500-draw sample that is 500 checked, 0 skipped, 4,000 comparisons, 0 disagreements.
 </p>
 
 <p>
 Draws are skipped rather than assumed correct when the underlying Keno draw is absent
-from the record. That affects a small number of early issues. Marking them as verified
-would inflate the pass count without checking anything, which defeats the purpose of
-having a verification script at all.
+from the record. No issued draw in the current set lacks its twenty numbers, but the
+script still counts that case separately so the result stays honest if one ever does.
 </p>
 
 <p>

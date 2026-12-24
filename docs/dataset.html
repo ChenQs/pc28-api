@@ -4,9 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dataset notes — coverage, fields and export</title>
-<meta name="description" content="Coverage and field definitions for the PC28 draw dataset: what each record contains, which historical issues lack source numbers, and how to export a working copy.">
+<meta name="description" content="Coverage and field definitions for the PC28 draw dataset: 144,000+ draws from 2026-01-01, what each record contains, and how to export a working copy.">
 <link rel="canonical" href="https://chenqs.github.io/pc28-api/dataset.html">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "name": "Canadian PC28 draw records",
+  "description": "Draw records for Canadian PC28 (加拿大28), derived from BCLC Keno: issue number, timestamp, the three derived digits, sum, size, parity, combination class, shape and the twenty source Keno numbers.",
+  "url": "https://chenqs.github.io/pc28-api/dataset.html",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "creator": {
+    "@type": "Organization",
+    "name": "pc2f.cc",
+    "url": "https://pc2f.cc/"
+  },
+  "temporalCoverage": "2026-01-01/",
+  "variableMeasured": ["ball1", "ball2", "ball3", "sum", "size", "parity", "combo", "shape"],
+  "distribution": [
+    {
+      "@type": "DataDownload",
+      "encodingFormat": "text/csv",
+      "contentUrl": "https://pc2f.cc/api/export.csv?limit=5000"
+    },
+    {
+      "@type": "DataDownload",
+      "encodingFormat": "application/json",
+      "contentUrl": "https://pc2f.cc/api/history?limit=500",
+      "description": "Newest-first pages of 500; paginate with before_issue."
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <header>
@@ -31,17 +62,25 @@ query without hitting the network on every run.
 <h2>Coverage</h2>
 
 <p>
-The record set holds more than 47,000 draws. Each draw occurs roughly every five minutes,
-which puts the full history at somewhere past 160 days of continuous play. Issue numbers
-are sequential, so a missing issue is detectable rather than silently absorbed: if the
-gap between consecutive issue numbers is greater than one, something was not captured.
+The record set holds more than 144,000 draws, covering 2026-01-01 through today. Each
+draw occurs every 210 seconds (3.5 minutes), so a full calendar year is roughly 150,000
+draws. Issue numbers are sequential, so a missing issue is detectable rather than silently
+absorbed: if the gap between consecutive issue numbers is greater than one, something was
+not captured.
 </p>
 
 <p>
 The most recent draw is available from <code>/api/status</code>, which reports the current
-issue, the total count, and when the last sync ran. That timestamp is the honest measure
+issue, the collector state and when the last sync ran. That timestamp is the honest measure
 of freshness — the draw time of the latest record tells you when the draw happened, not
 whether the record set is up to date.
+</p>
+
+<p>
+Twenty real records are checked into the repository as
+<a href="https://github.com/ChenQs/pc28-api/blob/main/data/sample.json"><code>data/sample.json</code></a>
+(and the same rows as <code>data/sample.csv</code>), so the record shape can be inspected
+without a network call.
 </p>
 
 <h2>Fields</h2>
@@ -52,22 +91,22 @@ whether the record set is up to date.
 </thead>
 <tbody>
 <tr><td><code>issue</code></td><td>Sequential draw identifier.</td></tr>
-<tr><td><code>draw_time</code></td><td>Draw timestamp in the operator's local timezone.</td></tr>
-<tr><td><code>num1</code>, <code>num2</code>, <code>num3</code></td><td>The three derived values, 0 to 9.</td></tr>
+<tr><td><code>opened_at</code></td><td>Draw timestamp, UTC+8 (<code>YYYY-MM-DD HH:MM:SS</code>).</td></tr>
+<tr><td><code>opened_at_ms</code></td><td>The same instant in Unix milliseconds.</td></tr>
+<tr><td><code>ball1</code>, <code>ball2</code>, <code>ball3</code></td><td>The three derived digits, 0 to 9. <code>/api/result</code> and <code>/api/calc</code> name these <code>num1</code>, <code>num2</code>, <code>num3</code>.</td></tr>
 <tr><td><code>sum</code></td><td>Their sum, 0 to 27.</td></tr>
 <tr><td><code>size</code></td><td><code>small</code> for 0 to 13, <code>big</code> for 14 to 27.</td></tr>
 <tr><td><code>parity</code></td><td><code>odd</code> or <code>even</code>.</td></tr>
 <tr><td><code>combo</code></td><td><code>leopard</code>, <code>pair</code>, <code>straight</code> or <code>mixed</code>.</td></tr>
-<tr><td><code>shape</code></td><td><code>extreme</code>, <code>edge</code> or <code>middle</code>.</td></tr>
-<tr><td><code>tail</code></td><td>The ones digit of the sum.</td></tr>
-<tr><td><code>raw</code></td><td>The twenty Keno numbers, when available.</td></tr>
+<tr><td><code>shape</code></td><td>One of <code>极</code> / <code>边</code> / <code>中</code> per ball, in ball order — e.g. <code>中中中</code>, <code>边边中</code>.</td></tr>
+<tr><td><code>keno_numbers</code></td><td>The twenty Keno numbers (1-80, ascending), when available.</td></tr>
 </tbody>
 </table>
 
 <p>
-The <code>raw</code> field is the one that matters for verification. Without it a record
-is a claim; with it the claim can be re-derived. Most historical issues include it, and a
-small number of early ones do not.
+The <code>keno_numbers</code> field is the one that matters for verification. Without it a
+record is a claim; with it the claim can be re-derived. Every stored draw carries its
+twenty numbers, so the whole set is re-checkable.
 </p>
 
 <h2>Known gaps</h2>
@@ -77,7 +116,8 @@ Two kinds of incompleteness exist in practice, and they should not be treated th
 way. Missing issues — holes in the sequence — are a capture problem and are visible from
 the issue numbers alone. Draws present but without source numbers are a publication
 problem: the derived values are there and usable for statistics, but cannot be
-independently checked.
+independently checked. As of 2026-12-25 the set has no known holes and no stored draw
+lacks its twenty source numbers.
 </p>
 
 <p>
@@ -104,15 +144,16 @@ Excel on Windows opens it with the encoding already set. For the full record, pa
 <pre><code>from pc28 import PC28Client
 
 c = PC28Client()
-for draw in c.iter_history(limit=50000):
+for draw in c.iter_history(total=50000):
     pass  # handle each draw
 </code></pre>
 
 <p>
-<code>iter_history</code> follows pages until the requested count is reached, and it has
-been exercised up to 1,200 draws in testing. If you are pulling the whole record, write it
-to disk once and work from the local file afterwards — the service is free and unfunded,
-and re-fetching on every run is wasteful for both sides.
+<code>iter_history</code> takes a <code>total</code> (not a <code>limit</code>) and follows
+pages until the requested count is reached, and it has been exercised up to 1,200 draws in
+testing. If you are pulling the whole record, write it to disk once and work from the
+local file afterwards — the service is free and unfunded, and re-fetching on every run is
+wasteful for both sides.
 </p>
 
 <h2>Using it in a page</h2>

@@ -7,6 +7,28 @@
 <meta name="description" content="Documentation for the PC28 data API: Canadian PC28 (BCLC Keno derived) draw results, sum distribution statistics, omission values, dragon streaks, CSV export and an OpenAPI 3.1 spec.">
 <link rel="canonical" href="https://chenqs.github.io/pc28-api/">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "pc28-api",
+  "description": "Canadian PC28 (加拿大28) draw data: a dataset of 144,000+ draws derived from BCLC Keno, a free JSON API with 12 keyless endpoints at pc2f.cc, and a dependency-free Python implementation of the derivation algorithm.",
+  "url": "https://chenqs.github.io/pc28-api/",
+  "codeRepository": "https://github.com/ChenQs/pc28-api",
+  "programmingLanguage": "Python",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "about": {
+    "@type": "Thing",
+    "name": "Canadian PC28 (加拿大28) draw results"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "PC28 Data",
+    "url": "https://chenqs.github.io/pc28-api/"
+  }
+}
+</script>
 </head>
 <body>
 <header>
@@ -33,10 +55,11 @@ This site documents a dataset and a client library for working with those draws.
 <h2>What is in the dataset</h2>
 
 <p>
-The record set covers more than 47,000 draws, each with the issue number, the
-timestamp, the three derived values and the twenty underlying Keno numbers where
-they are available. Because the twenty source numbers are retained, every derived
-value can be recomputed and checked independently rather than taken on trust.
+The record set covers more than 144,000 draws (2026-01-01 to today), each with the issue
+number, the timestamp, the three derived values and the twenty underlying Keno numbers.
+Because the twenty source numbers are retained for every draw, every derived value can be
+recomputed and checked independently rather than taken on trust. A draw occurs every 210
+seconds (3.5 minutes).
 </p>
 
 <p>
@@ -111,17 +134,21 @@ python -m pc28 dragon
 
 <p>
 The <code>verify_algorithm.py</code> example fetches live draws and recomputes them
-locally. On a sample of 500 draws it checks 3,992 individual fields and reports zero
-mismatches, skipping draws where the twenty source numbers were not published.
+locally. On a sample of 500 draws it checks 4,000 individual fields (eight per draw) and
+reports zero mismatches; every stored draw carries its twenty source numbers, so none had
+to be skipped.
 </p>
 
 <pre><code>python examples/verify_algorithm.py -n 500
+样本 500 期，已核验 500 期，跳过 0 期（缺少 20 个原始号码）
+字段比对 4000 项，不一致 0 项
+本地算法与接口数据完全一致。
 </code></pre>
 
 <p>
-That skip is the honest part of the result: a small number of historical issues
-carry only the derived values, not the underlying Keno draw, so they cannot be
-re-derived at all and are excluded rather than assumed correct.
+The script still counts skipped draws separately and prints the count — a draw that carries
+only the derived values, without the underlying Keno numbers, cannot be re-derived and is
+excluded rather than assumed correct.
 </p>
 
 <footer>

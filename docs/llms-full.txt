@@ -1,0 +1,386 @@
+# PC28 Data — full documentation
+
+> Canadian PC28 (加拿大28) draw data: a dataset of 144,000+ draws derived from BCLC
+> Keno, a free JSON API with 12 keyless endpoints (pc2f.cc), and a dependency-free
+> Python reference implementation of the derivation algorithm.
+>
+> Source: https://chenqs.github.io/pc28-api/ · Repository: https://github.com/ChenQs/pc28-api · License: MIT
+
+
+
+---
+
+# PC28 Draw Data, as an Open Dataset
+
+Canadian PC28 is a three-number game derived from the twenty numbers drawn in BCLC Keno. Each draw reduces to a sum between 0 and 27, and from that sum a set of categorical attributes follows: big or small, odd or even, and a combination class. This site documents a dataset and a client library for working with those draws. 
+
+## What is in the dataset
+
+The record set covers more than 144,000 draws (2026-01-01 to today), each with the issue number, the timestamp, the three derived values and the twenty underlying Keno numbers. Because the twenty source numbers are retained for every draw, every derived value can be recomputed and checked independently rather than taken on trust. A draw occurs every 210 seconds (3.5 minutes). 
+
+The live record and the query interface are maintained at pc2f.cc, which publishes the full Canada PC28 results history alongside per-draw statistics. The documentation here describes the shape of that data and how to reproduce it; it does not mirror the data itself. 
+
+## Why an open client
+
+Most published PC28 statistics are opaque: a number appears on a page and you have no way to tell whether the omission value was computed over fifty draws or five hundred, or whether the combination class was classified before or after sorting. Re-deriving the values from the source numbers is the only way to settle those questions, so the algorithm is implemented in the repository as plain Python with no dependencies and verified against live draws. 
+
+The verification script compares every field of every draw against the local implementation. Over a 500-draw sample it checks roughly four thousand individual field comparisons and reports each mismatch rather than a pass or fail summary, which is what makes it useful when a discrepancy turns out to be a real edge case rather than a bug. 
+
+## Start here
+
+- 
+
+### API reference
+
+Twelve endpoints, request and response shapes, pagination, and the CSV export.
+
+- 
+
+### Derivation algorithm
+
+The exact Keno position mapping, and the two edge cases that trip up re-implementations.
+
+- 
+
+### Statistics
+
+Sum distribution against theory, omission counts, and streak measurement.
+
+- 
+
+### Dataset notes
+
+Coverage, field definitions, known gaps, and how to export a working copy.
+
+## Install
+
+```
+git clone https://github.com/ChenQs/pc28-api.git
+cd pc28-api
+python -m pc28 latest
+
+```
+
+The package has no third-party dependencies and targets Python 3.9 or newer. The command line exposes eight subcommands, each of which accepts --json for scripted use. 
+
+```
+python -m pc28 history -n 5 --summary
+python -m pc28 calc 24 1 3
+python -m pc28 stats --dim size
+python -m pc28 omit
+python -m pc28 dragon
+
+```
+
+## Verification
+
+The verify_algorithm.py example fetches live draws and recomputes them locally. On a sample of 500 draws it checks 4,000 individual fields (eight per draw) and reports zero mismatches; every stored draw carries its twenty source numbers, so none had to be skipped. 
+
+```
+python examples/verify_algorithm.py -n 500
+样本 500 期，已核验 500 期，跳过 0 期（缺少 20 个原始号码）
+字段比对 4000 项，不一致 0 项
+本地算法与接口数据完全一致。
+
+```
+
+The script still counts skipped draws separately and prints the count — a draw that carries only the derived values, without the underlying Keno numbers, cannot be re-derived and is excluded rather than assumed correct.
+
+
+---
+
+# API reference
+
+The service exposes twelve endpoints over plain HTTP with JSON responses. No key is required and there is no per-endpoint authentication. The machine-readable description is published as an OpenAPI 3.1 document. 
+
+Base address: https://pc2f.cc/api. Every response is UTF-8 JSON unless noted. The API index returns the endpoint list and current server status, which is the cheapest way to check whether the service is up. 
+
+## Draw endpoints
+| Path | Returns |
+| /api/latest | The most recent draw: issue, time, three balls, sum, four attributes and the twenty Keno numbers. |
+| /api/result | The same draw reduced to issue, three balls and sum. The balls are named num1, num2, num3 here. |
+| /api/history | A page of draws, newest first. limit (max 500) and before_issue paginate. |
+| /api/raw | Issue, time and the twenty Keno numbers only. |
+| /api/status | Latest issue, collector state and the timestamp of the last sync. |
+
+## Statistics endpoints
+| Path | Returns |
+| /api/stats/today | Today's aggregate counts by size, parity and combination. |
+| /api/stats/omit | Omission value for each outcome, in draws since last seen. |
+| /api/dragon | Current and longest streaks by dimension. |
+| /api/trend/{dim} | A trend series for one dimension. |
+
+Six trend dimensions are available: sum, size, parity, combo, dragon_tiger and tail. 
+
+## Calculation and export
+
+/api/calc takes the twenty Keno numbers and returns the derived attributes without touching stored data, which makes it suitable as a sanity check against your own implementation. /api/export.csv returns the history as CSV, capped at 5,000 rows per request and prefixed with a UTF-8 BOM so that spreadsheet software on Windows reads it correctly. 
+
+```
+curl "https://pc2f.cc/api/latest"
+curl "https://pc2f.cc/api/history?limit=100&before_issue=3522723"
+curl "https://pc2f.cc/api/calc?numbers=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20"
+curl -o draws.csv "https://pc2f.cc/api/export.csv?limit=5000"
+
+```
+
+## Response shape
+
+This is a real /api/latest response. The derived attributes are already computed by the server; keno_numbers is what lets you recompute them independently. 
+
+```
+{
+"issue": "3522724",
+"opened_at": "2026-12-25 07:16:30",
+"opened_at_ms": 1798154190000,
+"ball1": 4, "ball2": 5, "ball3": 5,
+"sum": 14,
+"size": "big",
+"parity": "even",
+"combo": "pair",
+"shape": "中中中",
+"keno_numbers": [5, 14, 16, 18, 19, 20, 21, 22, 23, 24,
+29, 40, 45, 48, 60, 70, 72, 76, 77, 78]
+}
+
+```
+
+One naming difference is worth flagging: /api/result and /api/calc return num1, num2, num3, while /api/latest and /api/history use ball1, ball2, ball3. The client maps between them, but if you build directly against the HTTP API rather than the wrapper, expect the num prefix on those two endpoints. shape is always the three-character Chinese string (极 / 边 / 中 per ball, in ball order). 
+
+## Pagination
+
+/api/history accepts limit (max 500) and before_issue — a page parameter is not supported, a request with page=2 simply returns the newest page again. Pass the issue number of the last record you received to get the next page. The client's iter_history helper walks pages until it has what it needs, so a request for 1,200 draws becomes several round trips transparently. 
+
+## Rate and usage
+
+The service is free and unfunded, so treat it as a shared resource: cache results you will reuse, avoid polling the latest endpoint more than once per draw interval, and prefer the CSV export over fetching thousands of individual records. The draw interval is 210 seconds (3.5 minutes), so a poll every few minutes is enough to stay current. 
+
+For bulk historical work, the repository includes an example that paginates the full history and writes it to a local file, which is cheaper than re-fetching on every run. The same web history view is available if you only need to look at a few draws by hand.
+
+
+---
+
+# How the three values are derived
+
+BCLC Keno draws twenty numbers from 1 to 80. Sorted ascending, those twenty positions map onto three derived values by summing six positions each and taking the last digit. Everything else — sum, size, parity, combination, shape — follows from those three. 
+
+## The position mapping
+
+Index the sorted twenty numbers from zero. Then each derived value is the ones digit of a six-term sum: 
+| Value | Positions (0-indexed) |
+| first | 1, 4, 7, 10, 13, 16 |
+| second | 2, 5, 8, 11, 14, 17 |
+| third | 3, 6, 9, 12, 15, 18 |
+
+Note that position 0 and position 19 are never used. That is not a mistake: the first drawn number is discarded and the last is only there to make twenty. A re-implementation that sums nums[0] through nums[6] will produce plausible-looking values that fail on the first cross-check. 
+
+```
+def derive(nums):
+"""nums: the twenty Keno numbers, ascending."""
+a = nums[1] + nums[4] + nums[7]  + nums[10] + nums[13] + nums[16]
+b = nums[2] + nums[5] + nums[8]  + nums[11] + nums[14] + nums[17]
+c = nums[3] + nums[6] + nums[9]  + nums[12] + nums[15] + nums[18]
+return a % 10, b % 10, c % 10
+
+```
+
+## Sum and the categorical attributes
+
+The sum runs from 0 to 27. Size splits at 14: 0 through 13 is small, 14 through 27 is big. Parity is the parity of the sum, which is the same as the parity of the digit sum of the three values. 
+
+Combination, called combo in the data, classifies the triplet: leopard when all three match, pair when exactly two match, straight when the three form a run, and mixed otherwise. 
+
+## Edge case one: cyclic straights
+
+A straight means the three values, sorted ascending, are consecutive: 1,2,3 or 7,8,9. The natural implementation is b == a + 1 and c == b + 1. 
+
+The trap is what happens at the wrap. 8,9,0 and 9,0,1 are not straights — they fall into mixed. If you build the check on the cyclic group, treating digits as positions on a ring, you will classify those triples as straights and your combination counts will drift from the published ones by a small but persistent margin. The wrap does not exist here; the values are digits, not residues. 
+
+```
+def combo(a, b, c):
+if a == b == c:
+return "leopard"
+if a == b or b == c or a == c:
+return "pair"
+x, y, z = sorted((a, b, c))
+if y == x + 1 and z == y + 1:
+return "straight"
+return "mixed"
+
+```
+
+## Edge case two: shape uses the values, not the sum
+
+Shape partitions the digits into three groups by value, independent of their sum: 0, 1, 8 and 9 are extreme; 2, 3, 6 and 7 are edge; 4 and 5 are middle. A draw is assigned the shape its values fall into, and when the three values disagree the classification is by the first value in the record order, not by the sorted order and not by majority. 
+
+This is the second place where an intuitive reading goes wrong. Because shape looks like a property of the triplet, it is tempting to derive it from the sorted values or from the sum. Neither matches the published data. The client implements it from the record order, and the verification script confirms the mapping across the checked sample. 
+
+## Verifying rather than trusting
+
+Because the twenty source numbers are retained in the dataset, all of the above can be checked mechanically. The repository ships a script that walks live draws, recomputes every field, and prints each disagreement: 
+
+```
+python examples/verify_algorithm.py -n 500
+
+```
+
+The output reports how many draws were checked, how many were skipped for missing source numbers, how many field comparisons were made, and how many disagreed. On the current 500-draw sample that is 500 checked, 0 skipped, 4,000 comparisons, 0 disagreements. 
+
+Draws are skipped rather than assumed correct when the underlying Keno draw is absent from the record. No issued draw in the current set lacks its twenty numbers, but the script still counts that case separately so the result stays honest if one ever does. 
+
+The same derivation is documented in the source at pc28/engine.py, and the values it produces can be inspected against the live service at pc2f.cc, which publishes the corresponding draw history.
+
+
+---
+
+# Statistics: what the numbers actually mean
+
+Most PC28 statistics pages present a figure without saying how it was computed, which makes the figure impossible to check. Three of them are worth being precise about: the sum distribution, omission, and streak length. 
+
+## The sum distribution
+
+Each of the three values is close to uniform over 0 to 9 but not exactly uniform, because it is the ones digit of a six-term sum of distinct numbers drawn from 1 to 80. The sum of three such values is therefore roughly triangular, peaking at 13 and 14, with the tails at 0 and 27 being rare. 
+
+The practical consequence: any strategy described in terms of "hot" or "cold" sums is working against a distribution that is heavily concentrated in the middle. A sum of 13 or 14 appearing more often than a sum of 2 is not a pattern, it is the shape of the distribution. Comparing observed counts against the theoretical expectation is the only way to separate the two. 
+
+```
+from collections import Counter
+from pc28 import PC28Client
+
+c = PC28Client()
+counts = Counter(d["sum"] for d in c.iter_history(limit=5000))
+total = sum(counts.values())
+for s in range(28):
+share = counts.get(s, 0) / total
+print(f"{s:2d}  {counts.get(s,0):5d}  {share:6.3%}")
+
+```
+
+With several thousand draws, the observed shares should track the theoretical ones within sampling noise. A persistent deviation beyond that is worth investigating — usually it means the sample mixes draws from different periods, or that some issues are missing from the export. 
+
+## Omission needs a stated window
+
+Omission is the number of draws since an outcome last appeared. It is a well-defined quantity only relative to the history you are counting over. A value of 12 computed over the last fifty draws and a value of 12 computed over the entire record are different statements that happen to share a number. 
+
+The endpoint reports omission against the full available history: 
+
+```
+curl "https://pc2f.cc/api/stats/omit"
+
+```
+
+Two things follow. First, if you compute omission over a short window to make it look more responsive, your numbers will not match anyone else's and cannot be compared. Second, a large omission value is not a prediction. Consecutive draws are independent under the game's rules, so a value absent for forty draws has the same probability on the next draw as one absent for one draw. Omission is a description of the past, and reading it as pressure to appear is the most common error in this space. 
+
+If you build a dashboard, label the window. "Omission 40" means nothing; "40 draws since last appearance, measured over the full 47k record" is a claim someone can check. 
+
+## Streaks
+
+A streak is a run of consecutive draws sharing the same value on one dimension — four small draws in a row, three odd sums, and so on. The endpoint reports both the current run and the longest run observed: 
+
+```
+curl "https://pc2f.cc/api/dragon"
+
+```
+
+The subtlety is what counts as one streak. If you count a run as broken only when the opposite value appears, a small-big-small-big sequence contains many one-length runs and no long ones. If you instead count runs within each value separately while ignoring the draws in between, every dimension will appear to have implausibly long streaks. The first reading is the one the data uses, and it is the one that makes a streak length comparable across dimensions. 
+
+## Trend series
+
+/api/trend/{dim} returns a series for one of six dimensions: sum, size, parity, combo, dragon_tiger and tail. These are raw sequences, not smoothed indicators. Any moving average or rate calculation is left to the caller, because the appropriate window depends on what you are looking for and a server-side choice would impose one. 
+
+```
+from pc28 import PC28Client
+
+c = PC28Client()
+series = c.trend("size")
+print(series[-20:])
+
+```
+
+## What not to conclude
+
+None of these measurements make the next draw predictable. The draws are independent events, and the statistics describe the past accurately rather than forecasting the future. A dataset that lets you check every claim is more useful than one that offers a prediction, because the check is reproducible and the prediction is not. 
+
+Aggregate views of the same measures are published at pc2f.cc, and the underlying numbers can be recomputed from the draw history there.
+
+
+---
+
+# Dataset notes
+
+What each record contains, what the gaps are, and how to get a local copy that you can query without hitting the network on every run. 
+
+## Coverage
+
+The record set holds more than 144,000 draws, covering 2026-01-01 through today. Each draw occurs every 210 seconds (3.5 minutes), so a full calendar year is roughly 150,000 draws. Issue numbers are sequential, so a missing issue is detectable rather than silently absorbed: if the gap between consecutive issue numbers is greater than one, something was not captured. 
+
+The most recent draw is available from /api/status, which reports the current issue, the collector state and when the last sync ran. That timestamp is the honest measure of freshness — the draw time of the latest record tells you when the draw happened, not whether the record set is up to date. 
+
+Twenty real records are checked into the repository as data/sample.json (and the same rows as data/sample.csv), so the record shape can be inspected without a network call. 
+
+## Fields
+| Field | Meaning |
+| issue | Sequential draw identifier. |
+| opened_at | Draw timestamp, UTC+8 (YYYY-MM-DD HH:MM:SS). |
+| opened_at_ms | The same instant in Unix milliseconds. |
+| ball1, ball2, ball3 | The three derived digits, 0 to 9. /api/result and /api/calc name these num1, num2, num3. |
+| sum | Their sum, 0 to 27. |
+| size | small for 0 to 13, big for 14 to 27. |
+| parity | odd or even. |
+| combo | leopard, pair, straight or mixed. |
+| shape | One of 极 / 边 / 中 per ball, in ball order — e.g. 中中中, 边边中. |
+| keno_numbers | The twenty Keno numbers (1-80, ascending), when available. |
+
+The keno_numbers field is the one that matters for verification. Without it a record is a claim; with it the claim can be re-derived. Every stored draw carries its twenty numbers, so the whole set is re-checkable. 
+
+## Known gaps
+
+Two kinds of incompleteness exist in practice, and they should not be treated the same way. Missing issues — holes in the sequence — are a capture problem and are visible from the issue numbers alone. Draws present but without source numbers are a publication problem: the derived values are there and usable for statistics, but cannot be independently checked. As of 2026-12-25 the set has no known holes and no stored draw lacks its twenty source numbers. 
+
+Any script that verifies the algorithm should report these two categories separately rather than folding them into a single "skipped" count, because they imply different things about whether the record can be trusted. The verification example in the repository excludes draws without source numbers and says so in its output. 
+
+## Getting a local copy
+
+The CSV export is the quickest route for analysis in a spreadsheet: 
+
+```
+curl -o draws.csv "https://pc2f.cc/api/export.csv?limit=5000"
+
+```
+
+The response is capped at 5,000 rows per request and carries a UTF-8 byte order mark, so Excel on Windows opens it with the encoding already set. For the full record, paginate: 
+
+```
+from pc28 import PC28Client
+
+c = PC28Client()
+for draw in c.iter_history(total=50000):
+pass  # handle each draw
+
+```
+
+iter_history takes a total (not a limit) and follows pages until the requested count is reached, and it has been exercised up to 1,200 draws in testing. If you are pulling the whole record, write it to disk once and work from the local file afterwards — the service is free and unfunded, and re-fetching on every run is wasteful for both sides. 
+
+## Using it in a page
+
+A small embeddable widget is available if you want live values on your own site without writing fetch logic. It is a single script tag and renders into the element you point it at. The embed documentation covers the options. 
+
+```
+<script src="https://pc2f.cc/embed/widget.js"></script>
+
+```
+
+## Licensing
+
+The client code is MIT licensed. The data itself is published for reference and analysis; if you redistribute it, cite pc2f.cc as the source so that others can check the numbers against the original rather than against your copy of it.
+
+
+---
+
+## Where the data lives
+
+- Live query interface: https://pc2f.cc/
+- Endpoint index (JSON): https://pc2f.cc/api
+- OpenAPI 3.1 spec: https://github.com/ChenQs/pc28-api/blob/main/openapi.yaml
+- Client library: https://github.com/ChenQs/pc28-api
+- Short index for LLMs: https://chenqs.github.io/pc28-api/llms.txt

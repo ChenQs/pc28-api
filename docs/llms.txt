@@ -1,0 +1,44 @@
+# PC28 Data — Canadian PC28 draw data, API and dataset
+
+> Canadian PC28 (加拿大28) is a three-number game derived from the twenty numbers drawn
+> in BCLC Keno. This project publishes the draw record set (144,000+ draws, 2026-01-01 to
+> today, one draw every 210 seconds), a free JSON API with 12 keyless endpoints at
+> pc2f.cc, and a dependency-free Python implementation of the derivation algorithm that is
+> verified field-by-field against live draws (500 draws x 8 fields, 0 mismatches).
+
+Key facts:
+
+- Base API address: `https://pc2f.cc/api` — plain HTTP GET, UTF-8 JSON, no API key, no quota.
+- Latest draw: `GET https://pc2f.cc/api/latest` (issue, opened_at, ball1..3, sum, size, parity, combo, shape, keno_numbers).
+- History: `GET https://pc2f.cc/api/history?limit=500&before_issue=<issue>` (limit max 500; `before_issue` paginates, `page` is not supported).
+- CSV export: `GET https://pc2f.cc/api/export.csv?limit=5000`.
+- Derivation: sort the 20 Keno numbers ascending, then ball1 = ones digit of positions 2/5/8/11/14/17, ball2 = positions 3/6/9/12/15/18, ball3 = positions 4/7/10/13/16/19; sum = ball1+ball2+ball3 (0-27).
+- Field naming: `/api/latest` and `/api/history` use `ball1..3`; `/api/result` and `/api/calc` use `num1..3`.
+- Repository: https://github.com/ChenQs/pc28-api (MIT, Python 3.9+, standard library only).
+
+## Docs
+
+- [API reference](https://chenqs.github.io/pc28-api/api.html): the 12 endpoints, request parameters, response shape, pagination, rate notes.
+- [Derivation algorithm](https://chenqs.github.io/pc28-api/algorithm.html): the Keno position mapping, the sum/category rules and the two edge cases that break naive re-implementations (cyclic straights `8-9-0`, shape taken in ball order).
+- [Statistics](https://chenqs.github.io/pc28-api/statistics.html): sum distribution against theory, omission values, streak measurement, trend dimensions.
+- [Dataset notes](https://chenqs.github.io/pc28-api/dataset.html): coverage, field definitions, known gaps, how to export a full copy.
+- [Full documentation as one text file](https://chenqs.github.io/pc28-api/llms-full.txt): every page above flattened to Markdown.
+
+## Machine-readable
+
+- [openapi.yaml](https://github.com/ChenQs/pc28-api/blob/main/openapi.yaml): OpenAPI 3.1 description of all endpoints.
+- [data/sample.json](https://github.com/ChenQs/pc28-api/blob/main/data/sample.json): 20 real draw records including the 20 source Keno numbers.
+- [data/sample.csv](https://github.com/ChenQs/pc28-api/blob/main/data/sample.csv): the same 20 records as CSV.
+
+## Code
+
+- [README](https://github.com/ChenQs/pc28-api/blob/main/README.md): install, usage, FAQ.
+- [pc28/engine.py](https://github.com/ChenQs/pc28-api/blob/main/pc28/engine.py): pure-function derivation, no network.
+- [pc28/client.py](https://github.com/ChenQs/pc28-api/blob/main/pc28/client.py): the HTTP client (urllib only).
+- [examples/verify_algorithm.py](https://github.com/ChenQs/pc28-api/blob/main/examples/verify_algorithm.py): recompute live draws locally and diff every field.
+
+## Optional
+
+- [pc2f.cc](https://pc2f.cc/): the live query interface and web pages.
+- [Endpoint index](https://pc2f.cc/api): JSON list of every endpoint.
+- [Embed widget](https://pc2f.cc/embed/): one script tag to show the latest draw on a page.

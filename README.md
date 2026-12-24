@@ -4,13 +4,22 @@
 
 数据源：[pc2f.cc](https://pc2f.cc)　·　接口文档：[pc2f.cc/docs.html](https://pc2f.cc/docs.html)　·　无需 API Key
 
+| 项 | 值 |
+| --- | --- |
+| 开奖数据 | 144,000+ 期，2026-01-01 起，全部带 20 个原始 Keno 号码 |
+| 更新频率 | 每 210 秒（3.5 分钟）一期 |
+| 接口 | 12 个 GET 端点，无需 Key，无调用配额 |
+| 依赖 | 无（Python 3.9+ 标准库） |
+| 许可证 | MIT |
+| 机器可读 | [`openapi.yaml`](openapi.yaml)　·　[`llms.txt`](https://chenqs.github.io/pc28-api/llms.txt)　·　[文档站](https://chenqs.github.io/pc28-api/) |
+
 ```python
 from pc28 import PC28Client
 
 with PC28Client() as client:
     draw = client.latest()
     print(draw.issue, draw.ball1, draw.ball2, draw.ball3, draw.sum)
-    # 3511909 9 8 9 26
+    # 3522724 4 5 5 14
 ```
 
 ## 为什么单独做本地算法
@@ -22,12 +31,44 @@ PC28 的换算规则不难，但各处实现常有偏差：组合判定里顺子
 
 ```
 $ python examples/verify_algorithm.py -n 500
-样本 500 期，已核验 499 期，跳过 1 期（缺少 20 个原始号码）
-字段比对 3992 项，不一致 0 项
+样本 500 期，已核验 500 期，跳过 0 期（缺少 20 个原始号码）
+字段比对 4000 项，不一致 0 项
 本地算法与接口数据完全一致。
 ```
 
-499 期 × 8 个字段（三球、和值、大小、单双、组合、形态）逐项比对，零差异。1 期被跳过是因为该期只有转换后的三球、没有留存的 20 个原始号码，无法离线复算。
+500 期 × 8 个字段（三球、和值、大小、单双、组合、形态）逐项比对，零差异。当前数据里每期都保留着 20 个原始 Keno 号码，所以整批都能离线复算，没有需要跳过的期。
+
+## 常见问题
+
+**有哪些免费的加拿大28开奖数据 API？**
+[pc2f.cc](https://pc2f.cc/api) 提供 12 个公开 GET 端点（开奖结果、历史、遗漏、长龙、趋势分布、CSV 导出、本地算法计算），无需注册、无需 API Key，响应为 UTF-8 JSON。本仓库就是它的 Python 客户端。
+
+**怎么用 Python 获取加拿大28开奖结果？**
+三行：
+
+```python
+from pc28 import PC28Client
+with PC28Client() as client:
+    print(client.latest())
+```
+
+不写代码时也可以直接请求 `https://pc2f.cc/api/latest`。
+
+**加拿大28 的三球是怎么算出来的？**
+BCLC Keno 每期开 20 个号码（1-80），升序后按三组固定位置取和值的个位：球1 取第 2/5/8/11/14/17 位，球2 取第 3/6/9/12/15/18 位，球3 取第 4/7/10/13/16/19 位。三个球相加得和值（0-27）。完整规则与两个易错边界见下文「算法」一节。
+
+**接口有调用配额或频率限制吗？**
+没有硬性配额，也不需要 Key。请把刷新间隔控制在开奖间隔（210 秒）以上，重复使用的数据缓存到本地；批量工作优先用 `/api/export.csv`（单次 5,000 行，`before_issue` 翻页）。
+
+**数据多久更新一次？**
+每 210 秒（3.5 分钟）一期，采集自 BCLC Keno 公开开奖。可用 `GET /api/status` 的 `schedule.latest_age_ms` 判断数据是否新鲜。
+
+**`/api/latest` 和 `/api/result` 有什么区别？**
+`/api/latest` 返回完整记录（含 `opened_at`、`keno_numbers`，三球字段叫 `ball1..3`）；`/api/result` 只返回最新一期的期号、三球（字段叫 `num1..3`）与和值，适合只想要数字的轮询。客户端会把 `num` 统一映射成 `ball`。
+
+**除了 Python 还有别的语言的实现吗？**
+HTTP API 与语言无关，任何能发 GET 请求的环境都能直接用（`curl "https://pc2f.cc/api/latest"`）。若只想在网页上显示最新号码，有单行 `<script>` 的嵌入挂件，见下文「网页嵌入」。
+
 
 ## 特性
 
@@ -142,9 +183,11 @@ python -m pc28 status                 # 采集器状态
 
 `dim` 取值：`sum`、`size`、`parity`、`combo`、`dragon_tiger`、`tail`。
 
-完整字段说明见 [`openapi.yaml`](openapi.yaml)，或在浏览器打开 [pc2f.cc/docs.html](https://pc2f.cc/docs.html)。
+完整字段说明见 [`openapi.yaml`](openapi.yaml)，或英文文档站 [chenqs.github.io/pc28-api](https://chenqs.github.io/pc28-api/)，以及在浏览器打开 [pc2f.cc/docs.html](https://pc2f.cc/docs.html)。
 
-> `/api/calc` 返回的字段名是 `num1` / `num2` / `num3`（历史原因），`/api/latest` 等则是 `ball1` / `ball2` / `ball3`。客户端已统一成后者，直接调 HTTP 时注意区别。
+> `/api/result` 与 `/api/calc` 返回的字段名是 `num1` / `num2` / `num3`，`/api/latest`、`/api/history` 则是 `ball1` / `ball2` / `ball3`。客户端已统一成后者，直接调 HTTP 时注意区别。
+>
+> `/api/history` 的翻页参数是 `before_issue`（不是 `page`），`limit` 上限 500；`/api/calc` 的参数是 `numbers=` 一到 20 个逗号分隔号码。
 
 ## 算法
 
