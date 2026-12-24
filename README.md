@@ -4,6 +4,8 @@
 
 数据源：[pc2f.cc](https://pc2f.cc)　·　接口文档：[pc2f.cc/docs.html](https://pc2f.cc/docs.html)　·　无需 API Key
 
+> **English**: Python client and a dependency-free reference implementation for Canadian PC28 (加拿大28) draw data. Each draw comes from BCLC Keno — twenty numbers map to three digits (sum 0–27), one draw every 210 seconds. 144,000+ draws are available through 12 keyless JSON endpoints at pc2f.cc. English documentation: <https://chenqs.github.io/pc28-api/> · machine-readable index: <https://chenqs.github.io/pc28-api/llms.txt>.
+
 | 项 | 值 |
 | --- | --- |
 | 开奖数据 | 144,000+ 期，2026-01-01 起，全部带 20 个原始 Keno 号码 |
