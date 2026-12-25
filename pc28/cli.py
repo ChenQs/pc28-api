@@ -217,10 +217,36 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status", help="采集器状态").set_defaults(func=cmd_status)
 
+    # --json 既是全局开关（pc28 --json latest），也能写在子命令后面
+    # （pc28 latest --json）。default=SUPPRESS 保证写在前面时不被子解析器覆盖。
+    for sp in sub.choices.values():
+        sp.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="以 JSON 输出")
+
     return p
 
 
+def _force_utf8_output() -> None:
+    """把标准输出/错误切到 UTF-8。
+
+    输出里会带中文（属性、说明）。在非 UTF-8 的终端或重定向到文件时，
+    print 会抛 UnicodeEncodeError（Windows 的 cp1252 控制台最常见），
+    这里统一改成 UTF-8 + replace，宁可显示 ? 也不让整条命令崩掉。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", "") or "").lower()
+        if encoding.replace("_", "-") in ("utf-8", "utf8"):
+            continue
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _force_utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
     client = PC28Client(base_url=args.base_url, timeout=args.timeout)

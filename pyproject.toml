@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pc28-api"
-version = "1.1.0"
+version = "1.1.1"
 description = "加拿大 PC28（加拿大28）开奖数据 Python 客户端与本地算法实现，零依赖"
 readme = "README.md"
 requires-python = ">=3.9"

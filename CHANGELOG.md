@@ -1,5 +1,10 @@
 # 更新记录
 
+## 1.1.1 — 2026-12-25
+
+- CLI 输出强制 UTF-8（`errors="replace"`）：非 UTF-8 终端或把输出重定向到文件时，打印中文不再抛 `UnicodeEncodeError`（Windows cp1252 控制台下 `python -m pc28 latest` 直接崩）。
+- `--json` 现在写在子命令后面也生效：`pc28 latest --json` 与 `pc28 --json latest` 等价（之前只认前者写在最前面）。
+
 ## 1.1.0 — 2026-12-25
 
 首次发布到 PyPI：`pip install pc28-api`（<https://pypi.org/project/pc28-api/>），由 GitHub Actions 通过 Trusted Publishing 构建上传（`v*` tag 触发）。
