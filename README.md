@@ -1,6 +1,12 @@
 # pc28-api
 
+[![PyPI](https://img.shields.io/pypi/v/pc28-api)](https://pypi.org/project/pc28-api/) [![Python](https://img.shields.io/pypi/pyversions/pc28-api)](https://pypi.org/project/pc28-api/) [![tests](https://github.com/ChenQs/pc28-api/actions/workflows/ci.yml/badge.svg)](https://github.com/ChenQs/pc28-api/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 加拿大 PC28（加拿大28）开奖数据的 Python 客户端与本地算法实现。零第三方依赖，只走标准库。
+
+```bash
+pip install pc28-api
+```
 
 数据源：[pc2f.cc](https://pc2f.cc)　·　接口文档：[pc2f.cc/docs.html](https://pc2f.cc/docs.html)　·　无需 API Key
 
@@ -85,12 +91,12 @@ HTTP API 与语言无关，任何能发 GET 请求的环境都能直接用（`cu
 ## 安装
 
 ```bash
-pip install .
+pip install pc28-api        # 来自 PyPI
 ```
 
-或者不安装，直接把仓库根目录加进 `sys.path`（项目本身零依赖，这样也能用）。
+或者从仓库装：`pip install .`。也可以不安装，直接把仓库根目录加进 `sys.path`（项目本身零依赖，这样也能用）。
 
-要求 Python 3.9+。
+要求 Python 3.9+。PyPI 页：<https://pypi.org/project/pc28-api/>。
 
 ## 快速开始
 

@@ -15,6 +15,7 @@ Key facts:
 - Derivation: sort the 20 Keno numbers ascending, then ball1 = ones digit of positions 2/5/8/11/14/17, ball2 = positions 3/6/9/12/15/18, ball3 = positions 4/7/10/13/16/19; sum = ball1+ball2+ball3 (0-27).
 - Field naming: `/api/latest` and `/api/history` use `ball1..3`; `/api/result` and `/api/calc` use `num1..3`.
 - Repository: https://github.com/ChenQs/pc28-api (MIT, Python 3.9+, standard library only).
+- Install: `pip install pc28-api` (PyPI: https://pypi.org/project/pc28-api/).
 
 ## Docs
 

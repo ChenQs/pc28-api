@@ -2,6 +2,15 @@
 
 ## 1.1.0 — 2026-12-25
 
+首次发布到 PyPI：`pip install pc28-api`（<https://pypi.org/project/pc28-api/>），由 GitHub Actions 通过 Trusted Publishing 构建上传（`v*` tag 触发）。
+
+### 发布与 CI
+
+- `.github/workflows/publish.yml`：tag `v*` → 跑单测 → `python -m build` → `twine check` → 上传 PyPI（OIDC，无 token）。
+- `.github/workflows/ci.yml`：Python 3.9–3.13 单测；固定 `ubuntu-22.04`（`ubuntu-latest` 已是 26.04，没有 3.9 的构建）。
+- 修正 `pyproject.toml` 里 `API reference` 这个未加引号的 TOML 键（裸键不能含空格，`python -m build` 会直接报错）。
+- README 加 PyPI / Python 版本 / CI 徽章。
+
 ### 修正（文档与接口对齐）
 
 - 字段名按真实响应改正：`draw_time` → `opened_at` + `opened_at_ms`，`raw` → `keno_numbers`，`shape` 是中文字符串（`极` / `边` / `中` 按球序拼接，如 `中中中`），去掉不存在的 `tail` 字段。

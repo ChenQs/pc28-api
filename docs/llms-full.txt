@@ -55,11 +55,12 @@ Coverage, field definitions, known gaps, and how to export a working copy.
 ## Install
 
 ```
-git clone https://github.com/ChenQs/pc28-api.git
-cd pc28-api
+pip install pc28-api
 python -m pc28 latest
 
 ```
+
+Published on PyPI as pc28-api (the console script is pc28). Or clone and run it in place: git clone https://github.com/ChenQs/pc28-api.git. 
 
 The package has no third-party dependencies and targets Python 3.9 or newer. The command line exposes eight subcommands, each of which accepts --json for scripted use. 
 
