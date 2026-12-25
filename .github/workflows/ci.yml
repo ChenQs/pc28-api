@@ -7,14 +7,17 @@ on:
 
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    # ubuntu-latest 目前是 26.04，上面没有 3.9 的构建（setup-python 报
+    # "version '3.9' with architecture 'x64' was not found for Ubuntu 26.04"），
+    # 所以固定 22.04 —— 纯 Python 包，跑在哪个 LTS 上结果一样。
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Run unit tests
