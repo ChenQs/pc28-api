@@ -29,7 +29,7 @@ dev = []
 Homepage = "https://pc2f.cc"
 Documentation = "https://chenqs.github.io/pc28-api/"
 Source = "https://github.com/ChenQs/pc28-api"
-API reference = "https://pc2f.cc/docs.html"
+"API reference" = "https://pc2f.cc/docs.html"
 Statistics = "https://pc2f.cc/pc28-shuju.html"
 Changelog = "https://github.com/ChenQs/pc28-api/blob/main/CHANGELOG.md"
 
